@@ -24,6 +24,7 @@ from config import get_log_filepath, get_airframes_filename, get_airframes_url, 
                    get_parameters_filename, get_parameters_url, \
                    get_log_cache_size, get_log_load_timeout, debug_print_timing, \
                    get_releases_filename
+from dragonfly import translate_dragonfly_topics
 
 from Crypto.Cipher import ChaCha20
 from Crypto.PublicKey import RSA
@@ -358,7 +359,9 @@ def load_ulog_file(file_name):
                   'ekf2_timestamps', 'manual_control_switches', 'event',
                   'vehicle_imu_status', 'actuator_motors', 'actuator_servos',
                   'vehicle_thrust_setpoint', 'vehicle_torque_setpoint',
-                  'failsafe_flags', 'device_information']
+                  'failsafe_flags', 'device_information',
+                  # Dragonfly
+                  'sensor_gyro', 'vehicle_force_torque_setpoint', 'telem_text']
     try:
         with _log_load_timeout(get_log_load_timeout(), file_name):
             ulog = ULog(file_name, msg_filter, disable_str_exceptions=True)
@@ -386,6 +389,8 @@ def load_ulog_file(file_name):
 #        non_zero_indices = t != 0
 #        if not np.all(non_zero_indices):
 #            d.data = np.compress(non_zero_indices, d.data, axis=0)
+
+    translate_dragonfly_topics(ulog)
 
     return ulog
 
