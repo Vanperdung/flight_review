@@ -796,16 +796,18 @@ class DataPlotSpec(DataPlot):
     A spectrogram plot.
     This does not downsample dynamically.
 
-    A spectrogram plot is only added to the plotting page if the sampling frequency of the dataset is higher than 100Hz.
+    A spectrogram plot is only added to the plotting page if the sampling frequency of the dataset is at least
+    min_sampling_frequency (in Hz).
     """
 
     def __init__(self, data, config, data_name, x_axis_label=None,
                  y_axis_label=None, title=None, plot_height='small',
-                 x_range=None, y_range=None, topic_instance=0):
+                 x_range=None, y_range=None, topic_instance=0, min_sampling_frequency=100):
 
         super().__init__(data, config, data_name, x_axis_label=x_axis_label,
                                            y_axis_label=y_axis_label, title=title, plot_height=plot_height,
                                            x_range=x_range, y_range=y_range, topic_instance=topic_instance)
+        self._min_sampling_frequency = min_sampling_frequency
 
     def add_graph(self, field_names, legends, window='hann', window_length=256, noverlap=128):
         """ add a spectrogram plot to the graph
@@ -841,7 +843,7 @@ class DataPlotSpec(DataPlot):
 
             sampling_frequency = int(1.0 / delta_t)
 
-            if sampling_frequency < 100: # require min sampling freq
+            if sampling_frequency < self._min_sampling_frequency: # require min sampling freq
                 self._had_error = True
                 return
 
@@ -917,17 +919,18 @@ class DataPlotFFT(DataPlot):
     This does not downsample dynamically.
 
     An FFT plot is only added to the plotting page if the sampling frequency of
-    the dataset is higher than 100Hz.
+    the dataset is at least min_sampling_frequency (in Hz).
     """
 
     def __init__(self, data, config, data_name,
                  title=None, plot_height='small',
-                 x_range=None, y_range=None, topic_instance=0):
+                 x_range=None, y_range=None, topic_instance=0, min_sampling_frequency=100):
 
         super().__init__(data, config, data_name, x_axis_label='Hz',
                                           y_axis_label='Amplitude', title=title, plot_height=plot_height,
                                           x_range=x_range, y_range=y_range, topic_instance=topic_instance)
         self._use_time_formatter = False
+        self._min_sampling_frequency = min_sampling_frequency
 
     def add_graph(self, field_names, colors, legends):
         """ add an FFT plot to the graph
@@ -955,7 +958,7 @@ class DataPlotFFT(DataPlot):
             delta_t = np.median(np.diff(data_set[timestamp_key])) * 1.0e-6
             sampling_frequency = 1.0 / delta_t
 
-            if sampling_frequency < 100 or sampling_frequency == float("inf"): # require min sampling freq
+            if sampling_frequency < self._min_sampling_frequency or sampling_frequency == float("inf"): # require min sampling freq
                 self._had_error = True
                 return
 
@@ -985,7 +988,9 @@ class DataPlotFFT(DataPlot):
                 max_num_data_points = 3.0*self._config['plot_width']
                 if len(fft_plot_values) > max_num_data_points:
                     step_size = int(len(fft_plot_values) / max_num_data_points)
-                    fft_plot_values = fft_plot_values[::step_size]
+                    # use the highest value of each block, so that narrow peaks are kept
+                    block_starts = np.arange(0, len(fft_plot_values), step_size)
+                    fft_plot_values = np.maximum.reduceat(fft_plot_values, block_starts)
                     freqs_plot = freqs_plot[::step_size]
                 self._p.line(freqs_plot, fft_plot_values, # pylint: disable=too-many-function-args
                              line_color=color, line_width=2, legend_label=legend, alpha=0.8)

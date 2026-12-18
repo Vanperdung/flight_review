@@ -21,7 +21,7 @@ from plotted_tables import (
 from vtol_tailsitter import *
 
 #pylint: disable=cell-var-from-loop, undefined-loop-variable,
-#pylint: disable=consider-using-enumerate,too-many-statements
+#pylint: disable=consider-using-enumerate,too-many-statements,too-many-lines
 
 
 
@@ -81,6 +81,11 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
                                 for elem in data)
     actuator_controls_0 = ActuatorControls(ulog, dynamic_control_alloc, 0)
     actuator_controls_1 = ActuatorControls(ulog, dynamic_control_alloc, 1)
+
+    # Dragonfly lowers the logging rate by skipping messages (without a filter), which
+    # adds false peaks to a spectrum. So only use topics with a high rate.
+    is_dragonfly = ulog.msg_info_dict.get('sys_name') == 'Dragonfly'
+    min_fft_frequency = 400 if is_dragonfly else 100
 
     # initialize flight mode changes
     flight_mode_changes = get_flight_mode_changes(ulog)
@@ -508,7 +513,8 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
 
     # actuator controls (Main) FFT (for filter & output noise analysis)
     data_plot = DataPlotFFT(data, plot_config, actuator_controls_0.torque_sp_topic,
-                            title='Actuator Controls FFT', y_range = Range1d(0, 0.01))
+                            title='Actuator Controls FFT', y_range = Range1d(0, 0.01),
+                            min_sampling_frequency=min_fft_frequency)
     data_plot.add_graph(actuator_controls_0.torque_axes_field_names,
                         colors3, ['Roll', 'Pitch', 'Yaw'])
     if not data_plot.had_error:
@@ -530,7 +536,8 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
 
     # angular_velocity FFT (for filter & output noise analysis)
     data_plot = DataPlotFFT(data, plot_config, 'vehicle_angular_velocity',
-                            title='Angular Velocity FFT', y_range = Range1d(0, 0.01))
+                            title='Angular Velocity FFT', y_range = Range1d(0, 0.01),
+                            min_sampling_frequency=min_fft_frequency)
     data_plot.add_graph(['xyz[0]', 'xyz[1]', 'xyz[2]'],
                         colors3, ['Rollspeed', 'Pitchspeed', 'Yawspeed'])
     if not data_plot.had_error:
@@ -719,7 +726,8 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
     # Filtered Gyro (angular velocity) Spectrogram
     data_plot = DataPlotSpec(data, plot_config, 'vehicle_angular_velocity',
                              y_axis_label='[Hz]', title='Angular velocity Power Spectral Density',
-                             plot_height='small', x_range=x_range)
+                             plot_height='small', x_range=x_range,
+                             min_sampling_frequency=min_fft_frequency)
     data_plot.add_graph(['xyz[0]', 'xyz[1]', 'xyz[2]'],
                         ['rollspeed', 'pitchspeed', 'yawspeed'])
 
@@ -809,6 +817,30 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
                                      plot_height='normal', x_range=x_range, topic_instance=instance)
             data_plot.add_graph(['x', 'y', 'z'], ['X', 'Y', 'Z'])
             if data_plot.finalize() is not None: plots.append(data_plot)
+
+    if is_dragonfly:
+        # raw gyro FFT, together with the filtered one to see the effect of the filter
+        for index, axis in enumerate(['x', 'y', 'z']):
+            data_plot = DataPlotFFT(data, plot_config, 'sensor_gyro_fifo_virtual',
+                                    title=['Roll', 'Pitch', 'Yaw'][index]+' Gyro FFT',
+                                    min_sampling_frequency=min_fft_frequency)
+            if data_plot.had_error: # sensor_gyro is required
+                break
+            data_plot.bokeh_plot.yaxis.axis_label = 'Amplitude [deg/s]'
+            data_plot.add_graph([lambda data: ('raw', np.rad2deg(data[axis]))],
+                                colors3[0:1], ['Raw'])
+            data_plot.change_dataset('vehicle_angular_velocity')
+            data_plot.add_graph([lambda data: ('filtered',
+                                               np.rad2deg(data[rate_field_names[index]]))],
+                                colors3[1:2], ['Filtered'])
+            if data_plot.finalize() is not None: plots.append(data_plot)
+
+        # raw acceleration FFT
+        data_plot = DataPlotFFT(data, plot_config, 'sensor_accel_fifo_virtual',
+                                title='Raw Acceleration FFT')
+        data_plot.bokeh_plot.yaxis.axis_label = 'Amplitude [m/s^2]'
+        data_plot.add_graph(['x', 'y', 'z'], colors3, ['X', 'Y', 'Z'])
+        if data_plot.finalize() is not None: plots.append(data_plot)
 
 
     # magnetic field strength
