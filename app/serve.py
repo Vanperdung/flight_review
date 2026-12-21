@@ -8,6 +8,7 @@ import argparse
 import os
 import sys
 import errno
+from urllib.parse import quote
 
 from bokeh.application import Application
 from bokeh.server.server import Server
@@ -147,13 +148,21 @@ if args.show:
         """ callback to open a browser window after server is fully initialized"""
         if show_ulog_file:
             if show_3d_page:
-                server.show('/3d?log='+ulog_file)
+                page = '/3d?log='
             elif show_pid_analysis_page:
-                server.show('/plot_app?plots=pid_analysis&log='+ulog_file)
+                page = '/plot_app?plots=pid_analysis&log='
             else:
-                server.show('/plot_app?log='+ulog_file)
+                page = '/plot_app?log='
+            page += quote(ulog_file)
         else:
-            server.show('/upload')
+            page = '/upload'
+
+        # also print the link, e.g. if there is no browser on this computer (SSH)
+        host = server.address
+        if host in (None, '0.0.0.0', '127.0.0.1'):
+            host = 'localhost'
+        print('Open http://{:}:{:}{:}'.format(host, server.port, page), flush=True)
+        server.show(page)
     server.io_loop.add_callback(show_callback)
 
 
