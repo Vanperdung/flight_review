@@ -3,14 +3,14 @@
 How to run Flight Review on your own PC to view logs from Dragonfly-Autopilot.
 Your logs stay on your PC.
 
-Dragonfly support is on the branch `feature/dragonfly-logs`.
+Dragonfly support is on the branch `vibeailab`.
 
 ## Set up (once)
 
 You need [uv](https://docs.astral.sh/uv/) and about 620 MB of disk space.
 
 ```bash
-git clone -b feature/dragonfly-logs https://github.com/Vanperdung/flight_review.git
+git clone -b vibeailab https://github.com/Vanperdung/flight_review.git
 cd flight_review
 uv venv .venv
 uv pip install -r app/requirements.txt
