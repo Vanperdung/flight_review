@@ -9,6 +9,7 @@ from bokeh.models.widgets import Button
 from bokeh.io import curdoc
 
 from config import *
+from dragonfly import get_plot_position
 from helper import *
 from leaflet import ulog_to_polyline
 from plotting import *
@@ -514,7 +515,8 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
     # actuator controls (Main) FFT (for filter & output noise analysis)
     data_plot = DataPlotFFT(data, plot_config, actuator_controls_0.torque_sp_topic,
                             title='Actuator Controls FFT', y_range = Range1d(0, 0.01),
-                            min_sampling_frequency=min_fft_frequency)
+                            min_sampling_frequency=min_fft_frequency,
+                            show_mean=not is_dragonfly)
     data_plot.add_graph(actuator_controls_0.torque_axes_field_names,
                         colors3, ['Roll', 'Pitch', 'Yaw'])
     if not data_plot.had_error:
@@ -537,7 +539,8 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
     # angular_velocity FFT (for filter & output noise analysis)
     data_plot = DataPlotFFT(data, plot_config, 'vehicle_angular_velocity',
                             title='Angular Velocity FFT', y_range = Range1d(0, 0.01),
-                            min_sampling_frequency=min_fft_frequency)
+                            min_sampling_frequency=min_fft_frequency,
+                            show_mean=not is_dragonfly)
     data_plot.add_graph(['xyz[0]', 'xyz[1]', 'xyz[2]'],
                         colors3, ['Rollspeed', 'Pitchspeed', 'Yawspeed'])
     if not data_plot.had_error:
@@ -823,7 +826,8 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
         for index, axis in enumerate(['x', 'y', 'z']):
             data_plot = DataPlotFFT(data, plot_config, 'sensor_gyro_fifo_virtual',
                                     title=['Roll', 'Pitch', 'Yaw'][index]+' Gyro FFT',
-                                    min_sampling_frequency=min_fft_frequency)
+                                    min_sampling_frequency=min_fft_frequency,
+                                    show_mean=False)
             if data_plot.had_error: # sensor_gyro is required
                 break
             data_plot.bokeh_plot.yaxis.axis_label = 'Amplitude [deg/s]'
@@ -837,7 +841,7 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
 
         # raw acceleration FFT
         data_plot = DataPlotFFT(data, plot_config, 'sensor_accel_fifo_virtual',
-                                title='Raw Acceleration FFT')
+                                title='Raw Acceleration FFT', show_mean=False)
         data_plot.bokeh_plot.yaxis.axis_label = 'Amplitude [m/s^2]'
         data_plot.add_graph(['x', 'y', 'z'], colors3, ['X', 'Y', 'Z'])
         if data_plot.finalize() is not None: plots.append(data_plot)
@@ -1103,6 +1107,12 @@ def generate_plots(ulog, px4_ulog, db_data, vehicle_data, link_to_3d_page,
         pass
 
 
+
+    if is_dragonfly:
+        # show the plots to compare next to each other. The position plot and the button
+        # for the parameter changes are not a DataPlot here and stay on top.
+        plots.sort(key=lambda plot: get_plot_position(plot.title)
+                   if isinstance(plot, DataPlot) else -1)
 
     # exchange all DataPlot's with the bokeh_plot and handle parameter changes
 

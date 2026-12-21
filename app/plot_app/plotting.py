@@ -920,17 +920,21 @@ class DataPlotFFT(DataPlot):
 
     An FFT plot is only added to the plotting page if the sampling frequency of
     the dataset is at least min_sampling_frequency (in Hz).
+
+    show_mean: add the mean amplitude of the higher frequencies (line and legend)
     """
 
     def __init__(self, data, config, data_name,
                  title=None, plot_height='small',
-                 x_range=None, y_range=None, topic_instance=0, min_sampling_frequency=100):
+                 x_range=None, y_range=None, topic_instance=0, min_sampling_frequency=100,
+                 show_mean=True):
 
         super().__init__(data, config, data_name, x_axis_label='Hz',
                                           y_axis_label='Amplitude', title=title, plot_height=plot_height,
                                           x_range=x_range, y_range=y_range, topic_instance=topic_instance)
         self._use_time_formatter = False
         self._min_sampling_frequency = min_sampling_frequency
+        self._show_mean = show_mean
 
     def add_graph(self, field_names, colors, legends):
         """ add an FFT plot to the graph
@@ -977,8 +981,12 @@ class DataPlotFFT(DataPlot):
                 # use-case with varying input lengths)
                 fft_values = 2/data_len*abs(pyfftw.interfaces.numpy_fft.fft(
                     data_set[field_name], planner_effort='FFTW_ESTIMATE'))
-                mean_fft_value = np.mean(fft_values[np.argwhere(freqs >= mean_start_freq).flatten()])
-                legend = legend + " (mean above {:} Hz: {:.2f})".format(mean_start_freq, mean_fft_value)
+                mean_fft_value = None
+                if self._show_mean:
+                    mean_fft_value = np.mean(
+                        fft_values[np.argwhere(freqs >= mean_start_freq).flatten()])
+                    legend = legend + " (mean above {:} Hz: {:.2f})".format(
+                        mean_start_freq, mean_fft_value)
                 plot_data.append((fft_values, mean_fft_value, legend, color))
 
             for fft_values, mean_fft_value, legend, color in plot_data:
@@ -996,6 +1004,7 @@ class DataPlotFFT(DataPlot):
                              line_color=color, line_width=2, legend_label=legend, alpha=0.8)
             # plot the mean lines above the fft graphs
             for fft_values, mean_fft_value, legend, color in plot_data:
+                if mean_fft_value is None: continue
                 self._p.line([mean_start_freq, np.max(freqs)], # pylint: disable=too-many-function-args
                              [mean_fft_value, mean_fft_value],
                              line_color=color, line_width=2, legend_label=legend)

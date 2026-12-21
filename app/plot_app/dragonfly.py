@@ -23,6 +23,40 @@ _NAV_STATES = {
     }
 _NAV_STATE_UNKNOWN = 255 # not in flight_modes_table
 
+# Order of the plots on the page: plots to compare are next to each other.
+# These are the plot titles without the part in brackets, e.g. '(FIFO, IMU0)'.
+_PLOT_ORDER = [
+    # position
+    'Altitude Estimate',
+    'Local Position X', 'Local Position Y', 'Local Position Z',
+    'Velocity',
+    # attitude control: estimated and setpoint
+    'Roll Angle', 'Roll Angular Rate',
+    'Pitch Angle', 'Pitch Angular Rate',
+    'Yaw Angle', 'Yaw Angular Rate',
+    # from the controller to the motors
+    'Manual Control Inputs',
+    'Actuator Controls', 'Motor Outputs', 'Motor RPM',
+    'Thrust and Magnetic Field',
+    # gyro noise: raw, filtered and what is left in the controller output
+    'Raw Gyro',
+    'Gyro Power Spectral Density', 'Angular velocity Power Spectral Density',
+    'Roll Gyro FFT', 'Pitch Gyro FFT', 'Yaw Gyro FFT',
+    'Angular Velocity FFT', 'Actuator Controls FFT',
+    # vibration
+    'Raw Acceleration', 'Acceleration Power Spectral Density', 'Raw Acceleration FFT',
+    'Vibration Metrics',
+    # system: all other plots are added after these
+    'Power',
+    'Sampling Regularity of Sensor Data',
+    ]
+
+
+def get_plot_position(title):
+    """ get the position of a plot on the page (sort key), from the plot title """
+    title = title.split('(')[0].strip()
+    return _PLOT_ORDER.index(title) if title in _PLOT_ORDER else len(_PLOT_ORDER)
+
 
 def translate_dragonfly_topics(ulog):
     """ translate all Dragonfly topics of a loaded log in-place.
