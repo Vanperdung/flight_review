@@ -76,6 +76,9 @@ def translate_dragonfly_topics(ulog):
             for i, axis in enumerate(['x', 'y', 'z']):
                 data['xyz[{:}]'.format(i)] = data.pop('angular_vel_'+axis)
 
+        elif topic.name == 'vehicle_angular_velocity' and 'sample_count' in data:
+            topic.data = _unpack_angular_velocity(data)
+
         elif topic.name == 'vehicle_force_torque_setpoint':
             _add_topic(ulog, topic, 'vehicle_thrust_setpoint', _xyz_fields(data, 'force'))
             _add_topic(ulog, topic, 'vehicle_torque_setpoint', _xyz_fields(data, 'torque'))
@@ -121,6 +124,31 @@ def _fifo_fields(data):
     for name in data:
         if name.startswith(('x[', 'y[', 'z[')):
             fields[name] = data[name]
+    return fields
+
+
+def _unpack_angular_velocity(data):
+    """ get the vector field 'xyz' with one entry per sample, from batches of samples.
+    The timestamp of a batch is the one of its newest sample.
+
+    If batches are skipped (lower logging rate), only the newest sample of each batch is
+    used: the time between all samples is not constant, which gives a wrong spectrum. """
+    timestamp = data['timestamp'].astype(np.int64)
+    sample_count = data['sample_count'].astype(np.int64)
+    sample_interval = 1e6 / data['sample_rate_hz'].astype(np.float64)
+    batches_skipped = (np.median(np.diff(timestamp)) >
+                       1.5 * np.median(sample_count * sample_interval))
+
+    num_slots = sum(1 for name in data if name.startswith('x['))
+    # number of newer samples in the same batch, negative for unused slots
+    newer_samples = sample_count[:, np.newaxis] - 1 - np.arange(num_slots)
+    used = newer_samples == 0 if batches_skipped else newer_samples >= 0
+
+    sample_age = np.rint(newer_samples * sample_interval[:, np.newaxis]).astype(np.int64)
+    fields = {'timestamp': (timestamp[:, np.newaxis] - sample_age)[used].astype(np.uint64)}
+    for i, axis in enumerate(['x', 'y', 'z']):
+        slots = [data['{:}[{:}]'.format(axis, slot)] for slot in range(num_slots)]
+        fields['xyz[{:}]'.format(i)] = np.stack(slots, axis=1)[used]
     return fields
 
 
